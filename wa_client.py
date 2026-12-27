@@ -89,20 +89,22 @@ class Client:
         # TODO 1.1 send public keys of identity_key, signed_prekey and the list of one_time_prekeys to the server
         # e.g. self.server_socket.send(self.identity_key.public_key().public_bytes_raw())
         # You may also print a log message, e.g.
-        # print("Sent I = " + self.identity_key.public_key().public_bytes_raw().hex())
+        # print("Sent identity key = " + self.identity_key.public_key().public_bytes_raw().hex())
 
-        print("Sent I = " + ...)
+        print("Sent identity key = " + ...)
 
-        print("Sent S = " + ...)
+        print("Sent signed prekey = " + ...)
 
-        # You can send the list of O by first sending its length and then the keys one
+        # You can send the list of one-time prekeys by first sending its length and then the keys one
         # by one; use struct.pack('!i', my_int) to send 4 byte signed integers
 
-        print(f"Sent length for O = {...}")
+        print(f"Sent one-time prekeys count = {...}")
 
         for one_time_prekey in self.one_time_prekeys:
-            print(f"Sent O = {one_time_prekey.public_key().public_bytes_raw().hex()}")
-        print("\nFinished sending O key\n\n")
+            print(
+                f"Sent one-time prekey = {one_time_prekey.public_key().public_bytes_raw().hex()}"
+            )
+        print("\nFinished sending one-time prekeys\n\n")
 
         # receive your user id from the server (might need later)
         # use struct.unpack('!i', received_int)[0] to get an integer

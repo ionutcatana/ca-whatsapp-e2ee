@@ -51,16 +51,19 @@ class Server:
     def on_new_client(self, client_socket: socket.socket, client_address):
         """Runs when a new client connects to the server"""
         identity_key = x25519.X25519PublicKey.from_public_bytes(client_socket.recv(32))
-        print("Received I = " + identity_key.public_bytes_raw().hex())
+        print("Received identity key = " + identity_key.public_bytes_raw().hex())
         signed_prekey = x25519.X25519PublicKey.from_public_bytes(client_socket.recv(32))
-        print("Received S = " + signed_prekey.public_bytes_raw().hex())
+        print("Received signed prekey = " + signed_prekey.public_bytes_raw().hex())
         one_time_prekey_count: int = struct.unpack("!i", client_socket.recv(4))[0]
         one_time_prekeys: list[x25519.X25519PublicKey] = []
         for index in range(one_time_prekey_count):
             one_time_prekeys.append(
                 x25519.X25519PublicKey.from_public_bytes(client_socket.recv(32))
             )
-            print("Received O = " + one_time_prekeys[index].public_bytes_raw().hex())
+            print(
+                "Received one-time prekey = "
+                + one_time_prekeys[index].public_bytes_raw().hex()
+            )
 
         user_id = self.register_client(
             identity_key, signed_prekey, one_time_prekeys, client_socket
