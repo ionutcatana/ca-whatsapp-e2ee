@@ -32,7 +32,7 @@ class Server:
 
     def start(self):
         """Start listening to client connections"""
-        print("Starting server on port %d" % self.port)
+        print(f"Starting server on port {self.port}")
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         s.bind((TCP_IP, self.port))

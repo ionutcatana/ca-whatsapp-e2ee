@@ -26,7 +26,7 @@ def hkdf(length, ikm, salt=b""):
     prk = hmac_sha256(salt, ikm)
     t = b""
     okm = b""
-    for i in range(int(ceil(1.0 * length / hash_len))):
+    for i in range(ceil(1.0 * length / hash_len)):
         t = hmac_sha256(prk, t + bytes([1 + i]))
         okm += t
     return okm[:length]
@@ -89,20 +89,16 @@ class Client:
         # You may also print a log message, e.g.
         # print("Sent I = " + self.I.public_key().public_bytes_raw().hex())
 
-        ...
         print("Sent I = " + ...)
 
-        ...
         print("Sent S = " + ...)
 
         # You can send the list of O by first sending its length and then the keys one
         # by one; use struct.pack('!i', my_int) to send 4 byte signed integers
 
-        ...
         print(f"Sent length for O = {...}")
 
         for _, o in enumerate(self.O_queue):
-            ...
             print(f"Sent O = {o.public_key().public_bytes_raw().hex()}")
         print("\nFinished sending O key\n\n")
 
@@ -181,7 +177,6 @@ class Client:
         # TODO 2 Send own ephemeral public key (get it from the ClientSession with to_user_id)
         # e.g. self.s.send(session.eph_own.public_key().public_bytes_raw())
         session = self.existing_sessions[to_user_id]
-        ...
 
     def recv_message(self):
         """Receives a message
@@ -282,7 +277,6 @@ class Client:
 
         # TODO 1.2 Send Eini public bytes to the other client (through server)
         # e.g. self.s.send(Eini.public_key().public_bytes_raw())
-        ...
 
         # Generate new ClientSession using master_secret
         self.record_new_client_session(master_secret, to_user_id, Srec)
