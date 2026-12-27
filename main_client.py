@@ -1,17 +1,16 @@
 from wa_client import Client
 
-SERVER_IP = "127.0.0.1"
-SERVER_PORT = 7778
+SERVER_IP: str = "127.0.0.1"
+SERVER_PORT: int = 7778
 
 if __name__ == "__main__":
-    client = Client(SERVER_IP, SERVER_PORT)
+    client: Client = Client(SERVER_IP, SERVER_PORT)
     while True:
-        command = input("MSG <user_id> <message>\n")
-        command = command.split(" ")
+        command: list[str] = input("MSG <user_id> <message>\n").split(" ")
         if command[0] == "MSG":
-            user_id = int(command[1])
-            message = " ".join(command[2:])
+            user_id: int = int(command[1])
+            message: str = " ".join(command[2:])
             client.send_message(user_id, message)
         elif command[0] == "RECV":
-            message = client.recv_message()
-            print(message)
+            received_message: str | None = client.recv_message()
+            print(received_message)

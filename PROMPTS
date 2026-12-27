@@ -1,3 +1,4 @@
 fix the errors reported by `ruff check` with the exception of those regarding unused variables -- they will be used later
 replace short or single letter variable and class member names with appropriate suggestive names
 modify strings as well.
+add type annotations to variables and functions
