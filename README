@@ -1,0 +1,18 @@
+Catană Ioan-Alexandru
+
+The program is run according to instructions provided here:
+https://ocw.cs.pub.ro/courses/ac/laboratoare/07
+
+A demonstration screenshot is included.
+
+The `cryptography` pip package is required if running in a virtual enviroment:
+    $ python3 -m venv .venv
+    $ . .venv/bin/activate
+    $ pip3 install cryptography
+
+Alternatively, the `python3-cryptography` package is sufficient on Debian 13:
+    # apt install -y python3-cryptography
+
+AI was used to modify the existing codebase in ways that made it easier to
+understand -- adding type hinting, renaming variables and fixing linting and
+formatting warnings.
