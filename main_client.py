@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 from wa_client import Client
 
 SERVER_IP: str = "127.0.0.1"

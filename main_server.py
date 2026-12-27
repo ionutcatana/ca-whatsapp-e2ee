@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 from wa_server import Server
 
 SERVER_PORT: int = 7778
