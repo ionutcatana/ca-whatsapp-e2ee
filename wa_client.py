@@ -1,9 +1,9 @@
 import hashlib
 import hmac
-from math import ceil
 import os
 import socket
 import struct
+from math import ceil
 
 from cryptography.hazmat.primitives.asymmetric import x25519
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
