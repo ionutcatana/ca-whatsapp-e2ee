@@ -13,15 +13,15 @@ class ClientRecord:
 
     def __init__(
         self,
-        I: x25519.X25519PublicKey,
-        S: x25519.X25519PublicKey,
-        O_queue: list[x25519.X25519PublicKey],
-        clientsocket: socket.socket,
+        identity_key: x25519.X25519PublicKey,
+        signed_prekey: x25519.X25519PublicKey,
+        one_time_prekeys: list[x25519.X25519PublicKey],
+        client_socket: socket.socket,
     ):
-        self.I = I
-        self.S = S
-        self.O_queue = O_queue
-        self.s = clientsocket
+        self.identity_key = identity_key
+        self.signed_prekey = signed_prekey
+        self.one_time_prekeys = one_time_prekeys
+        self.client_socket = client_socket
 
 
 class Server:
@@ -33,96 +33,118 @@ class Server:
     def start(self):
         """Start listening to client connections"""
         print(f"Starting server on port {self.port}")
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        s.bind((TCP_IP, self.port))
-        s.listen(MAX_CLIENTS)
+        server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server_socket.bind((TCP_IP, self.port))
+        server_socket.listen(MAX_CLIENTS)
         while True:
-            c, addr = s.accept()  # connection with new client
-            print("New client from address " + str(addr))
-            threading.Thread(target=self.on_new_client, args=(c, addr)).start()
+            client_socket, client_address = (
+                server_socket.accept()
+            )  # connection with new client
+            print("New client from address " + str(client_address))
+            threading.Thread(
+                target=self.on_new_client, args=(client_socket, client_address)
+            ).start()
 
-        s.close()
+        server_socket.close()
 
-    def on_new_client(self, clientsocket: socket.socket, addr):
+    def on_new_client(self, client_socket: socket.socket, client_address):
         """Runs when a new client connects to the server"""
-        I = x25519.X25519PublicKey.from_public_bytes(clientsocket.recv(32))
-        print("Received I = " + I.public_bytes_raw().hex())
-        S = x25519.X25519PublicKey.from_public_bytes(clientsocket.recv(32))
-        print("Received S = " + S.public_bytes_raw().hex())
-        o_num: int = struct.unpack("!i", clientsocket.recv(4))[0]
-        O_queue: list[x25519.X25519PublicKey] = []
-        for i in range(o_num):
-            O_queue.append(
-                x25519.X25519PublicKey.from_public_bytes(clientsocket.recv(32))
+        identity_key = x25519.X25519PublicKey.from_public_bytes(client_socket.recv(32))
+        print("Received I = " + identity_key.public_bytes_raw().hex())
+        signed_prekey = x25519.X25519PublicKey.from_public_bytes(client_socket.recv(32))
+        print("Received S = " + signed_prekey.public_bytes_raw().hex())
+        one_time_prekey_count: int = struct.unpack("!i", client_socket.recv(4))[0]
+        one_time_prekeys: list[x25519.X25519PublicKey] = []
+        for index in range(one_time_prekey_count):
+            one_time_prekeys.append(
+                x25519.X25519PublicKey.from_public_bytes(client_socket.recv(32))
             )
-            print("Received O = " + O_queue[i].public_bytes_raw().hex())
+            print("Received O = " + one_time_prekeys[index].public_bytes_raw().hex())
 
-        user_id = self.register_client(I, S, O_queue, clientsocket)
-        clientsocket.send(struct.pack("!i", user_id))
+        user_id = self.register_client(
+            identity_key, signed_prekey, one_time_prekeys, client_socket
+        )
+        client_socket.send(struct.pack("!i", user_id))
 
         while True:
-            cmd = clientsocket.recv(4)
-            if not cmd:
+            command = client_socket.recv(4)
+            if not command:
                 break
 
-            if cmd == b"GENS":  # GENerate Session
-                raw_id = clientsocket.recv(4)
-                rec_user_id = struct.unpack("!i", raw_id)[0]
-                if rec_user_id not in self.registered_clients:
-                    clientsocket.send(b"FAIL")
+            if command == b"GENS":  # GENerate Session
+                raw_id = client_socket.recv(4)
+                recipient_user_id = struct.unpack("!i", raw_id)[0]
+                if recipient_user_id not in self.registered_clients:
+                    client_socket.send(b"FAIL")
                     continue
-                clientsocket.send(b"GOOD")
+                client_socket.send(b"GOOD")
                 # Send Irec, Srec, Orec to initiator
-                Irec = self.registered_clients[rec_user_id].I
-                Srec = self.registered_clients[rec_user_id].S
-                Orec = self.registered_clients[rec_user_id].O_queue.pop()
-                clientsocket.send(Irec.public_bytes_raw())
-                clientsocket.send(Srec.public_bytes_raw())
-                clientsocket.send(Orec.public_bytes_raw())
+                recipient_identity_key = self.registered_clients[
+                    recipient_user_id
+                ].identity_key
+                recipient_signed_prekey = self.registered_clients[
+                    recipient_user_id
+                ].signed_prekey
+                recipient_one_time_prekey = self.registered_clients[
+                    recipient_user_id
+                ].one_time_prekeys.pop()
+                client_socket.send(recipient_identity_key.public_bytes_raw())
+                client_socket.send(recipient_signed_prekey.public_bytes_raw())
+                client_socket.send(recipient_one_time_prekey.public_bytes_raw())
 
                 # get Eini from initiator
-                Eini = x25519.X25519PublicKey.from_public_bytes(clientsocket.recv(32))
+                initiator_ephemeral_key = x25519.X25519PublicKey.from_public_bytes(
+                    client_socket.recv(32)
+                )
 
-                rec_clientsocket = self.registered_clients[rec_user_id].s
-                rec_clientsocket.send(b"NEWS")  # NEW Session
-                rec_clientsocket.send(struct.pack("!i", user_id))
+                recipient_socket = self.registered_clients[
+                    recipient_user_id
+                ].client_socket
+                recipient_socket.send(b"NEWS")  # NEW Session
+                recipient_socket.send(struct.pack("!i", user_id))
                 # Send Eini, Iini, Orec to recipient
-                rec_clientsocket.send(Eini.public_bytes_raw())
-                rec_clientsocket.send(I.public_bytes_raw())
-                rec_clientsocket.send(Orec.public_bytes_raw())
+                recipient_socket.send(initiator_ephemeral_key.public_bytes_raw())
+                recipient_socket.send(identity_key.public_bytes_raw())
+                recipient_socket.send(recipient_one_time_prekey.public_bytes_raw())
 
-            if cmd == b"SEND":  # SEND Message
+            if command == b"SEND":  # SEND Message
                 # Get recipient user id
-                raw_id = clientsocket.recv(4)
-                rec_user_id = struct.unpack("!i", raw_id)[0]
+                raw_id = client_socket.recv(4)
+                recipient_user_id = struct.unpack("!i", raw_id)[0]
 
-                rec_clientsocket = self.registered_clients[rec_user_id].s
-                rec_clientsocket.send(b"MESG")  # send message tag
+                recipient_socket = self.registered_clients[
+                    recipient_user_id
+                ].client_socket
+                recipient_socket.send(b"MESG")  # send message tag
 
                 # Send sender user id
-                rec_clientsocket.send(struct.pack("!i", user_id))
+                recipient_socket.send(struct.pack("!i", user_id))
 
                 # Forward sender ephemeral key
-                eph_s = clientsocket.recv(32)
-                rec_clientsocket.send(eph_s)
+                sender_ephemeral_key = client_socket.recv(32)
+                recipient_socket.send(sender_ephemeral_key)
 
                 # Forward message length
-                raw_mlen = clientsocket.recv(4)
-                if len(raw_mlen) != 4:
+                raw_message_length = client_socket.recv(4)
+                if len(raw_message_length) != 4:
                     print("Error: Received incomplete message length")
                     continue
 
-                rec_clientsocket.send(raw_mlen)
+                recipient_socket.send(raw_message_length)
 
                 # Forward message
-                mlen = struct.unpack("!i", raw_mlen)[0]
-                raw_msg = clientsocket.recv(mlen)
-                rec_clientsocket.send(raw_msg)
+                message_length = struct.unpack("!i", raw_message_length)[0]
+                raw_message = client_socket.recv(message_length)
+                recipient_socket.send(raw_message)
 
-    def register_client(self, I, S, O_queue, clientsocket):
-        """Registers new client's I, S, and O_queue and returns the new client's id"""
-        new_client = ClientRecord(I, S, O_queue, clientsocket)
+    def register_client(
+        self, identity_key, signed_prekey, one_time_prekeys, client_socket
+    ):
+        """Registers new client's identity_key, signed_prekey, and one_time_prekeys and returns the new client's id"""
+        new_client = ClientRecord(
+            identity_key, signed_prekey, one_time_prekeys, client_socket
+        )
 
         user_id = self.next_id
         self.next_id += 1

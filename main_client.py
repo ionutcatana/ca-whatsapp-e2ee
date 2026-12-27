@@ -4,14 +4,14 @@ SERVER_IP = "127.0.0.1"
 SERVER_PORT = 7778
 
 if __name__ == "__main__":
-    c = Client(SERVER_IP, SERVER_PORT)
+    client = Client(SERVER_IP, SERVER_PORT)
     while True:
-        cmd = input("MSG <user_id> <message>\n")
-        cmd = cmd.split(" ")
-        if cmd[0] == "MSG":
-            user_id = int(cmd[1])
-            msg = " ".join(cmd[2:])
-            c.send_message(user_id, msg)
-        elif cmd[0] == "RECV":
-            msg = c.recv_message()
-            print(msg)
+        command = input("MSG <user_id> <message>\n")
+        command = command.split(" ")
+        if command[0] == "MSG":
+            user_id = int(command[1])
+            message = " ".join(command[2:])
+            client.send_message(user_id, message)
+        elif command[0] == "RECV":
+            message = client.recv_message()
+            print(message)
