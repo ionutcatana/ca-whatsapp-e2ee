@@ -3,13 +3,20 @@ import struct
 import threading
 from cryptography.hazmat.primitives.asymmetric import x25519
 
-TCP_IP = '127.0.0.1'
+TCP_IP = "127.0.0.1"
 MAX_CLIENTS = 10
 
 
 class ClientRecord:
     """Structure for keeping record of a client's public keys"""
-    def __init__(self, I: x25519.X25519PublicKey, S: x25519.X25519PublicKey, O_queue: list[x25519.X25519PublicKey], clientsocket: socket.socket):
+
+    def __init__(
+        self,
+        I: x25519.X25519PublicKey,
+        S: x25519.X25519PublicKey,
+        O_queue: list[x25519.X25519PublicKey],
+        clientsocket: socket.socket,
+    ):
         self.I = I
         self.S = S
         self.O_queue = O_queue
@@ -42,14 +49,16 @@ class Server:
         print("Received I = " + I.public_bytes_raw().hex())
         S = x25519.X25519PublicKey.from_public_bytes(clientsocket.recv(32))
         print("Received S = " + S.public_bytes_raw().hex())
-        o_num: int = struct.unpack('!i', clientsocket.recv(4))[0]
+        o_num: int = struct.unpack("!i", clientsocket.recv(4))[0]
         O_queue: list[x25519.X25519PublicKey] = []
         for i in range(o_num):
-            O_queue.append(x25519.X25519PublicKey.from_public_bytes(clientsocket.recv(32)))
+            O_queue.append(
+                x25519.X25519PublicKey.from_public_bytes(clientsocket.recv(32))
+            )
             print("Received O = " + O_queue[i].public_bytes_raw().hex())
 
         user_id = self.register_client(I, S, O_queue, clientsocket)
-        clientsocket.send(struct.pack('!i', user_id))
+        clientsocket.send(struct.pack("!i", user_id))
 
         while True:
             cmd = clientsocket.recv(4)
@@ -58,7 +67,7 @@ class Server:
 
             if cmd == b"GENS":  # GENerate Session
                 raw_id = clientsocket.recv(4)
-                rec_user_id = struct.unpack('!i', raw_id)[0]
+                rec_user_id = struct.unpack("!i", raw_id)[0]
                 if rec_user_id not in self.registered_clients:
                     clientsocket.send(b"FAIL")
                     continue
@@ -76,7 +85,7 @@ class Server:
 
                 rec_clientsocket = self.registered_clients[rec_user_id].s
                 rec_clientsocket.send(b"NEWS")  # NEW Session
-                rec_clientsocket.send(struct.pack('!i', user_id))
+                rec_clientsocket.send(struct.pack("!i", user_id))
                 # Send Eini, Iini, Orec to recipient
                 rec_clientsocket.send(Eini.public_bytes_raw())
                 rec_clientsocket.send(I.public_bytes_raw())
@@ -85,13 +94,13 @@ class Server:
             if cmd == b"SEND":  # SEND Message
                 # Get recipient user id
                 raw_id = clientsocket.recv(4)
-                rec_user_id = struct.unpack('!i', raw_id)[0]
+                rec_user_id = struct.unpack("!i", raw_id)[0]
 
                 rec_clientsocket = self.registered_clients[rec_user_id].s
                 rec_clientsocket.send(b"MESG")  # send message tag
 
                 # Send sender user id
-                rec_clientsocket.send(struct.pack('!i', user_id))
+                rec_clientsocket.send(struct.pack("!i", user_id))
 
                 # Forward sender ephemeral key
                 eph_s = clientsocket.recv(32)
@@ -106,7 +115,7 @@ class Server:
                 rec_clientsocket.send(raw_mlen)
 
                 # Forward message
-                mlen = struct.unpack('!i', raw_mlen)[0]
+                mlen = struct.unpack("!i", raw_mlen)[0]
                 raw_msg = clientsocket.recv(mlen)
                 rec_clientsocket.send(raw_msg)
 
