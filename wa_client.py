@@ -87,30 +87,29 @@ class Client:
     def register(self):
         """Lets the server know about its presence"""
         # TODO 1.1 send public keys of identity_key, signed_prekey and the list of one_time_prekeys to the server
-        # e.g. self.server_socket.send(self.identity_key.public_key().public_bytes_raw())
-        # You may also print a log message, e.g.
-        # print("Sent identity key = " + self.identity_key.public_key().public_bytes_raw().hex())
+        identity_key_bytes = self.identity_key.public_key().public_bytes_raw()
+        self.server_socket.send(identity_key_bytes)
+        print("Sent identity key = " + identity_key_bytes.hex())
 
-        print("Sent identity key = " + ...)
-
-        print("Sent signed prekey = " + ...)
+        signed_prekey_bytes = self.signed_prekey.public_key().public_bytes_raw()
+        self.server_socket.send(signed_prekey_bytes)
+        print("Sent signed prekey = " + signed_prekey_bytes.hex())
 
         # You can send the list of one-time prekeys by first sending its length and then the keys one
         # by one; use struct.pack('!i', my_int) to send 4 byte signed integers
-
-        print(f"Sent one-time prekeys count = {...}")
+        one_time_prekeys_count = len(self.one_time_prekeys)
+        self.server_socket.send(struct.pack("!i", one_time_prekeys_count))
+        print(f"Sent one-time prekeys count = {one_time_prekeys_count}")
 
         for one_time_prekey in self.one_time_prekeys:
-            print(
-                f"Sent one-time prekey = {one_time_prekey.public_key().public_bytes_raw().hex()}"
-            )
+            one_time_prekey_bytes = one_time_prekey.public_key().public_bytes_raw()
+            self.server_socket.send(one_time_prekey_bytes)
+            print(f"Sent one-time prekey = {one_time_prekey_bytes.hex()}")
         print("\nFinished sending one-time prekeys\n\n")
 
         # receive your user id from the server (might need later)
         # use struct.unpack('!i', received_int)[0] to get an integer
-        # e.g. struct.unpack('!i', self.server_socket.recv(4))[0]
-
-        user_id = 0  # TODO 1.1 change with received user id
+        user_id = struct.unpack("!i", self.server_socket.recv(4))[0]
         print(f"Got User ID = {user_id}")
         return user_id
 
@@ -275,20 +274,28 @@ class Client:
         recipient_identity_key = x25519.X25519PublicKey.from_public_bytes(
             self.server_socket.recv(32)
         )
-        recipient_signed_prekey = ...
-        recipient_one_time_prekey = ...
+        recipient_signed_prekey = x25519.X25519PublicKey.from_public_bytes(
+            self.server_socket.recv(32)
+        )
+        recipient_one_time_prekey = x25519.X25519PublicKey.from_public_bytes(
+            self.server_socket.recv(32)
+        )
 
         # TODO 1.1 Generate Eini (ephemeral private key of initiator)
         initiator_ephemeral_key = x25519.X25519PrivateKey.generate()
 
         # TODO 1.1 Compute master_secret from
         # DH(Iini, Srec), DH(Eini, Irec), DH(Eini, Srec), DH(Eini, Orec)
-        # Using modern cryptography: self.identity_key.exchange(recipient_signed_prekey) + initiator_ephemeral_key.exchange(recipient_identity_key) + ...
-        master_secret: bytes = self.identity_key.exchange(...) + ...
+        master_secret: bytes = (
+            self.identity_key.exchange(recipient_signed_prekey)
+            + initiator_ephemeral_key.exchange(recipient_identity_key)
+            + initiator_ephemeral_key.exchange(recipient_signed_prekey)
+            + initiator_ephemeral_key.exchange(recipient_one_time_prekey)
+        )
         print(master_secret.hex())
 
         # TODO 1.2 Send Eini public bytes to the other client (through server)
-        # e.g. self.server_socket.send(initiator_ephemeral_key.public_key().public_bytes_raw())
+        self.server_socket.send(initiator_ephemeral_key.public_key().public_bytes_raw())
 
         # Generate new ClientSession using master_secret
         self.record_new_client_session(
@@ -302,19 +309,35 @@ class Client:
         initiator_ephemeral_key = x25519.X25519PublicKey.from_public_bytes(
             self.server_socket.recv(32)
         )
-        initiator_identity_key = ...
-        recipient_one_time_prekey_pub = ...
+        initiator_identity_key = x25519.X25519PublicKey.from_public_bytes(
+            self.server_socket.recv(32)
+        )
+        recipient_one_time_prekey_pub = x25519.X25519PublicKey.from_public_bytes(
+            self.server_socket.recv(32)
+        )
 
         # TODO 1.2 Get private Orec from my one_time_prekeys based on received public
         # Orec and then remove from one_time_prekeys
-        # Hint: compare prekey.public_key().public_bytes_raw() == recipient_one_time_prekey_pub.public_bytes_raw()
-        recipient_one_time_prekey = ...
+        recipient_one_time_prekey = None
+        for prekey in self.one_time_prekeys:
+            if (
+                prekey.public_key().public_bytes_raw()
+                == recipient_one_time_prekey_pub.public_bytes_raw()
+            ):
+                recipient_one_time_prekey = prekey
+                self.one_time_prekeys.remove(prekey)
+                break
+        if recipient_one_time_prekey is None:
+            raise ValueError("Matching one-time prekey not found")
 
         # TODO 1.2 Compute master_secret from
         # DH(Iini, Srec), DH(Eini, Irec), DH(Eini, Srec), DH(Eini, Orec)
-        # In receiver role: Srec is self.signed_prekey, Irec is self.identity_key, Orec is private recipient_one_time_prekey
-        # self.signed_prekey.exchange(initiator_identity_key) + self.identity_key.exchange(initiator_ephemeral_key) + self.signed_prekey.exchange(initiator_ephemeral_key) + recipient_one_time_prekey.exchange(initiator_ephemeral_key)
-        master_secret: bytes = self.signed_prekey.exchange(...) + ...
+        master_secret: bytes = (
+            self.signed_prekey.exchange(initiator_identity_key)
+            + self.identity_key.exchange(initiator_ephemeral_key)
+            + self.signed_prekey.exchange(initiator_ephemeral_key)
+            + recipient_one_time_prekey.exchange(initiator_ephemeral_key)
+        )
         print(master_secret.hex())
 
         # Generate new ClientSession using master_secret
