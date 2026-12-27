@@ -52,8 +52,8 @@ class Server:
         self, client_socket: socket.socket, client_address: tuple[str, int]
     ) -> None:
         """Runs when a new client connects to the server"""
-        identity_key: x25519.X25519PublicKey = (
-            x25519.X25519PublicKey.from_public_bytes(client_socket.recv(32))
+        identity_key: x25519.X25519PublicKey = x25519.X25519PublicKey.from_public_bytes(
+            client_socket.recv(32)
         )
         print("Received identity key = " + identity_key.public_bytes_raw().hex())
         signed_prekey: x25519.X25519PublicKey = (
